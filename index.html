@@ -1121,6 +1121,24 @@ MTR_CARDS['TR-1'].areaB = MTR_CARDS['MTR-1'].areaB.map(i => ({ ...i }));
 // Arne 19 Dec 2026: VNAV stays graded on TR-1.
 MTR_CARDS['TR-1'].areaB.push({ id: 'b10', task: 'VNAV Procedures & Vertical Path Management', acs: 'NGFT', tgt: '3' });
 const GRADE_OPTIONS = ['', '4', '3', '2', '1', 'NG', 'NA', 'R'];
+// Airtable "Enrollments" table (renamed from "Courses" Dec 2026). Table id survives renames.
+const ENROLLMENTS_TABLE = 'tblbKQORY6fOyCMaY';
+// Grade sheet that goes with a course (Arne 19 Dec 2026): choosing a course on a flight
+// sets the mission card. Type rating and 61.58 -> TR-1; mentor program -> MTR-1.
+// Returns null when no card exists for that course (e.g. SIC 61.55, PPL): card is left as is.
+function cardForCourse(c) {
+  if (!c) return null;
+  const t = ((c.program || '') + ' | ' + (c.course_type || '') + ' | ' + (c.course_name || '')).toLowerCase();
+  if (/61\.55|\bsic\b/.test(t)) return null;   // SIC has no grade sheet in the app yet
+  if (/61\.58|proficiency check|type rating|initial|recurrent|checkride/.test(t)) return 'TR-1';
+  if (/mentor/.test(t)) return 'MTR-1';
+  return null;
+}
+function applyCourseCard(f) {
+  const card = cardForCourse(getCourseById(f.header.courseId));
+  if (card && f.grade) f.grade.missionCard = card;
+  return card;
+}
 function mtrCard(id) { return MTR_CARDS[id] || MTR_CARDS['MTR-1']; }
 function mtrItems(card) {
   return [...card.areaA.map(i => ({ ...i, area: 'A' })), ...card.areaB.map(i => ({ ...i, area: 'B' }))];
@@ -1529,11 +1547,11 @@ async function syncCourseToAirtable(c) {
     if (c.end_date) fields.end_date = c.end_date;
     if (student && student.airtableId) fields.student = [student.airtableId];
     if (c.airtableId) {
-      await atFetch(`/v0/${settings.airtableBase}/Courses/${c.airtableId}`, {
+      await atFetch(`/v0/${settings.airtableBase}/${ENROLLMENTS_TABLE}/${c.airtableId}`, {
         method: 'PATCH', body: JSON.stringify({ fields, typecast: true }),
       });
     } else {
-      const res = await atFetch(`/v0/${settings.airtableBase}/Courses`, {
+      const res = await atFetch(`/v0/${settings.airtableBase}/${ENROLLMENTS_TABLE}`, {
         method: 'POST', body: JSON.stringify({ fields, typecast: true }),
       });
       c.airtableId = res.id;
@@ -1589,11 +1607,18 @@ async function pullFromAirtable() {
     }
     saveStudents();
 
-    // ---- Courses ----
-    for (const rec of await atList('Courses')) {
+    // ---- Programs (course types, e.g. "CE-525 Proficiency Check (61.58)") ----
+    const programNames = {};
+    try { for (const p of await atList('Programs')) programNames[p.id] = p.fields.Program || ''; }
+    catch (e) { console.warn('Programs pull failed:', e.message); }
+
+    // ---- Enrollments (formerly "Courses") ----
+    for (const rec of await atList(ENROLLMENTS_TABLE)) {
       const localStudent = students.find(s => s.airtableId === rec.fields.student?.[0]);
       const existing = courses.find(x => x.airtableId === rec.id);
+      const programName = (rec.fields.Program || []).map(id => programNames[id] || '').join(', ');
       if (existing) {
+        existing.program = programName;
         existing.course_name = rec.fields.course_name || existing.course_name;
         existing.course_type = rec.fields.course_type || existing.course_type;
         existing.aircraft_type = rec.fields.aircraft_type || '';
@@ -1609,6 +1634,7 @@ async function pullFromAirtable() {
           course_name: rec.fields.course_name || '',
           studentId: localStudent ? localStudent.id : null,
           course_type: rec.fields.course_type || 'Other',
+          program: programName,
           aircraft_type: rec.fields.aircraft_type || '',
           start_date: rec.fields.start_date || '',
           end_date: rec.fields.end_date || '',
@@ -2112,11 +2138,13 @@ function pickCourse(value) {
     courses.push(c);
     saveCourses();
     enqueueSync('course', c.id, 'create');
-    updateFlight(currentFlightId, flt => { flt.header.courseId = c.id; });
+    updateFlight(currentFlightId, flt => { flt.header.courseId = c.id; applyCourseCard(flt); });
     renderCurrentView();
     return;
   }
-  updateFlight(currentFlightId, flt => { flt.header.courseId = value || null; });
+  let card = null;
+  updateFlight(currentFlightId, flt => { flt.header.courseId = value || null; card = applyCourseCard(flt); });
+  if (card) { toast('Grade sheet set to ' + card + ' · ' + MTR_CARDS[card].name, 'success'); renderCurrentView(); }
 }
 
 function renderFrameSection(letter, title, subtitle, innerHtml) {

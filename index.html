@@ -1120,6 +1120,82 @@ const MTR_CARDS = {
 MTR_CARDS['TR-1'].areaB = MTR_CARDS['MTR-1'].areaB.map(i => ({ ...i }));
 // Arne 19 Dec 2026: VNAV stays graded on TR-1.
 MTR_CARDS['TR-1'].areaB.push({ id: 'b10', task: 'VNAV Procedures & Vertical Path Management', acs: 'NGFT', tgt: '3' });
+// SIC-1 and PPL-1 (Arne 19 Dec 2026).
+MTR_CARDS['SIC-1'] = {
+  id: 'SIC-1', name: 'SIC Qualification (61.55)',
+  labelA: 'A.  14 CFR 61.55(b)  —  familiarization and flight requirements',
+  labelB: 'B.  Crew Coordination  —  NGFT two-pilot SOP',
+  areaA: [
+    { id: 's01', task: 'Powerplant, Equipment and Systems', acs: '61.55(b)(1)', tgt: '3' },
+    { id: 's02', task: 'Performance Data and Limitations', acs: '61.55(b)(1)', tgt: '3' },
+    { id: 's03', task: 'Normal, Abnormal and Emergency Procedures', acs: '61.55(b)(1)', tgt: '3' },
+    { id: 's04', task: 'Airplane Flight Manual', acs: '61.55(b)(1)', tgt: '3' },
+    { id: 's05', task: 'Placards and Markings', acs: '61.55(b)(1)', tgt: '3' },
+    { id: 's06', task: 'Takeoffs and Landings to a Full Stop, Sole Manipulator', acs: '61.55(b)(2)(i)', tgt: '3' },
+    { id: 's07', task: 'Engine-Out Procedures and Maneuvering, Executing PIC Duties', acs: '61.55(b)(2)(ii)', tgt: '3' },
+    { id: 's08', task: 'Crew Resource Management', acs: '61.55(b)(2)(iii)', tgt: '3' },
+  ],
+  areaB: [
+    { id: 's09', task: 'Pilot Monitoring Duties & Standard Callouts', acs: 'NGFT', tgt: '3' },
+    { id: 's10', task: 'Silent Flows & Challenge-and-Response Checklists', acs: 'NGFT', tgt: '3' },
+    { id: 's11', task: 'Radios & ATC as Pilot Monitoring', acs: 'NGFT', tgt: '3' },
+    { id: 's12', task: 'Monitoring in Areas of Vulnerability & Assertiveness', acs: 'NGFT', tgt: '3' },
+    { id: 's13', task: 'Decision Making (FOR-DEC, SIC Options First)', acs: 'NGFT', tgt: '3' },
+    { id: 's14', task: 'Transfer of Controls', acs: 'NGFT', tgt: '3' },
+  ],
+};
+MTR_CARDS['PPL-1'] = {
+  id: 'PPL-1', name: 'Private Pilot (ASEL)',
+  labelA: 'A.  ACS Areas of Operation & Tasks  —  FAA-S-ACS-6C (single-engine land)',
+  areaA: [
+    { id: 'p01', task: 'Pilot Qualifications', acs: 'PA.I.A', tgt: '3' },
+    { id: 'p02', task: 'Airworthiness Requirements', acs: 'PA.I.B', tgt: '3' },
+    { id: 'p03', task: 'Weather Information', acs: 'PA.I.C', tgt: '3' },
+    { id: 'p04', task: 'Cross-Country Flight Planning', acs: 'PA.I.D', tgt: '3' },
+    { id: 'p05', task: 'National Airspace System', acs: 'PA.I.E', tgt: '3' },
+    { id: 'p06', task: 'Performance and Limitations', acs: 'PA.I.F', tgt: '3' },
+    { id: 'p07', task: 'Operation of Systems', acs: 'PA.I.G', tgt: '3' },
+    { id: 'p08', task: 'Human Factors', acs: 'PA.I.H', tgt: '3' },
+    { id: 'p09', task: 'Preflight Assessment', acs: 'PA.II.A', tgt: '3' },
+    { id: 'p10', task: 'Flight Deck Management', acs: 'PA.II.B', tgt: '3' },
+    { id: 'p11', task: 'Engine Starting', acs: 'PA.II.C', tgt: '3' },
+    { id: 'p12', task: 'Taxiing', acs: 'PA.II.D', tgt: '3' },
+    { id: 'p13', task: 'Before Takeoff Check', acs: 'PA.II.F', tgt: '3' },
+    { id: 'p14', task: 'Communications, Light Signals, and Runway Lighting Systems', acs: 'PA.III.A', tgt: '3' },
+    { id: 'p15', task: 'Traffic Patterns', acs: 'PA.III.B', tgt: '3' },
+    { id: 'p16', task: 'Normal Takeoff and Climb', acs: 'PA.IV.A', tgt: '3' },
+    { id: 'p17', task: 'Normal Approach and Landing', acs: 'PA.IV.B', tgt: '3' },
+    { id: 'p18', task: 'Soft-Field Takeoff and Climb', acs: 'PA.IV.C', tgt: '3' },
+    { id: 'p19', task: 'Soft-Field Approach and Landing', acs: 'PA.IV.D', tgt: '3' },
+    { id: 'p20', task: 'Short-Field Takeoff and Maximum Performance Climb', acs: 'PA.IV.E', tgt: '3' },
+    { id: 'p21', task: 'Short-Field Approach and Landing', acs: 'PA.IV.F', tgt: '3' },
+    { id: 'p22', task: 'Forward Slip to a Landing', acs: 'PA.IV.M', tgt: '3' },
+    { id: 'p23', task: 'Go-Around / Rejected Landing', acs: 'PA.IV.N', tgt: '3' },
+    { id: 'p24', task: 'Steep Turns', acs: 'PA.V.A', tgt: '3' },
+    { id: 'p25', task: 'Ground Reference Maneuvers', acs: 'PA.V.B', tgt: '3' },
+    { id: 'p26', task: 'Pilotage and Dead Reckoning', acs: 'PA.VI.A', tgt: '3' },
+    { id: 'p27', task: 'Navigation Systems and Radar Services', acs: 'PA.VI.B', tgt: '3' },
+    { id: 'p28', task: 'Diversion', acs: 'PA.VI.C', tgt: '3' },
+    { id: 'p29', task: 'Lost Procedures', acs: 'PA.VI.D', tgt: '3' },
+    { id: 'p30', task: 'Maneuvering During Slow Flight', acs: 'PA.VII.A', tgt: '3' },
+    { id: 'p31', task: 'Power-Off Stalls', acs: 'PA.VII.B', tgt: '3' },
+    { id: 'p32', task: 'Power-On Stalls', acs: 'PA.VII.C', tgt: '3' },
+    { id: 'p33', task: 'Spin Awareness', acs: 'PA.VII.D', tgt: '3' },
+    { id: 'p34', task: 'Straight-and-Level Flight', acs: 'PA.VIII.A', tgt: '3' },
+    { id: 'p35', task: 'Constant Airspeed Climbs', acs: 'PA.VIII.B', tgt: '3' },
+    { id: 'p36', task: 'Constant Airspeed Descents', acs: 'PA.VIII.C', tgt: '3' },
+    { id: 'p37', task: 'Turns to Headings', acs: 'PA.VIII.D', tgt: '3' },
+    { id: 'p38', task: 'Recovery from Unusual Flight Attitudes', acs: 'PA.VIII.E', tgt: '3' },
+    { id: 'p39', task: 'Radio Communications, Navigation Systems/Facilities, and Radar Services', acs: 'PA.VIII.F', tgt: '3' },
+    { id: 'p40', task: 'Emergency Descent', acs: 'PA.IX.A', tgt: '3' },
+    { id: 'p41', task: 'Emergency Approach and Landing (Simulated)', acs: 'PA.IX.B', tgt: '3' },
+    { id: 'p42', task: 'Systems and Equipment Malfunctions', acs: 'PA.IX.C', tgt: '3' },
+    { id: 'p43', task: 'Emergency Equipment and Survival Gear', acs: 'PA.IX.D', tgt: '3' },
+    { id: 'p44', task: 'Night Operations', acs: 'PA.XI.A', tgt: '3' },
+    { id: 'p45', task: 'After Landing, Parking, and Securing', acs: 'PA.XII.A', tgt: '3' },
+  ],
+  areaB: [],
+};
 const GRADE_OPTIONS = ['', '4', '3', '2', '1', 'NG', 'NA', 'R'];
 // Airtable "Enrollments" table (renamed from "Courses" Dec 2026). Table id survives renames.
 const ENROLLMENTS_TABLE = 'tblbKQORY6fOyCMaY';
@@ -1129,7 +1205,8 @@ const ENROLLMENTS_TABLE = 'tblbKQORY6fOyCMaY';
 function cardForCourse(c) {
   if (!c) return null;
   const t = ((c.program || '') + ' | ' + (c.course_type || '') + ' | ' + (c.course_name || '')).toLowerCase();
-  if (/61\.55|\bsic\b/.test(t)) return null;   // SIC has no grade sheet in the app yet
+  if (/61\.55|\bsic\b/.test(t)) return 'SIC-1';
+  if (/private pilot|\bppl\b/.test(t)) return 'PPL-1';
   if (/61\.58|proficiency check|type rating|initial|recurrent|checkride/.test(t)) return 'TR-1';
   if (/mentor/.test(t)) return 'MTR-1';
   return null;
@@ -2680,7 +2757,7 @@ function renderGradebookTab(f) {
       <thead><tr><th>#</th><th>Task / Maneuver</th><th>ACS</th><th>TGT</th><th>Grade</th><th>Remarks</th></tr></thead>
       <tbody>
         ${areaRows(card.areaA, card.labelA || ('A.  Mission-Specific Tasks  —  set by the ' + card.id + ' card'))}
-        ${areaRows(card.areaB, 'B.  Airmanship, SRM & Systems  —  graded every mission')}
+        ${card.areaB.length ? areaRows(card.areaB, card.labelB || 'B.  Airmanship, SRM & Systems  —  graded every mission') : ''}
       </tbody>
     </table>
 

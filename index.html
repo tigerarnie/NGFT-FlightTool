@@ -2169,7 +2169,7 @@ function renderFlightHeaderBar(f) {
           <select onchange="pickCourse(this.value)" ${!f.header.studentId ? 'disabled' : ''}>
             <option value="">— none —</option>
             ${courses.filter(c => f.header.studentId && c.studentId === f.header.studentId).map(c => `<option value="${c.id}" ${f.header.courseId === c.id ? 'selected' : ''}>${escapeHtml(c.course_name)}</option>`).join('')}
-            ${f.header.studentId ? '<option value="__new__">＋ Add new course...</option>' : ''}
+            ${f.header.studentId ? `<optgroup label="Start a new course for this student">${JSON.parse(localStorage.getItem('ngft_programs') || '[]').map(p => `<option value="__prog__${p.id}">＋ ${escapeHtml(p.name)}</option>`).join('')}</optgroup>` : ''}
           </select>
         </div>
         <div class="field">
@@ -2213,15 +2213,13 @@ function pickStudent(value) {
   renderCurrentView();
 }
 function pickCourse(value) {
-  if (value === '__new__') {
+  if (value && value.startsWith('__prog__')) {
     // Each student gets their own enrollment, named "Student - Program - Mon YYYY" (Arne 19 Dec 2026).
     const f = getFlightById(currentFlightId);
     const st = getStudentById(f.header.studentId);
     if (!st) { toast('Choose the student first', 'warn'); renderCurrentView(); return; }
     const progs = JSON.parse(localStorage.getItem('ngft_programs') || '[]');
-    if (!progs.length) { toast('Tap Setup > Refresh from Airtable first to load the programs', 'warn'); renderCurrentView(); return; }
-    const pick = prompt('New course for ' + st.name + '\n\nProgram number:\n' + progs.map((p, i) => (i + 1) + '. ' + p.name).join('\n'));
-    const prog = progs[parseInt(pick, 10) - 1];
+    const prog = progs.find(p => p.id === value.slice(8));
     if (!prog) { renderCurrentView(); return; }
     const d = f.header.date ? new Date(f.header.date + 'T12:00:00') : new Date();
     const mon = d.toLocaleString('en-US', { month: 'short' }) + ' ' + d.getFullYear();

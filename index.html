@@ -1623,6 +1623,7 @@ async function syncCourseToAirtable(c) {
     if (c.start_date) fields.start_date = c.start_date;
     if (c.end_date) fields.end_date = c.end_date;
     if (student && student.airtableId) fields.student = [student.airtableId];
+    if (c.programAirtableId) fields.Program = [c.programAirtableId];
     if (c.airtableId) {
       await atFetch(`/v0/${settings.airtableBase}/${ENROLLMENTS_TABLE}/${c.airtableId}`, {
         method: 'PATCH', body: JSON.stringify({ fields, typecast: true }),
@@ -1686,7 +1687,12 @@ async function pullFromAirtable() {
 
     // ---- Programs (course types, e.g. "CE-525 Proficiency Check (61.58)") ----
     const programNames = {};
-    try { for (const p of await atList('Programs')) programNames[p.id] = p.fields.Program || ''; }
+    try {
+      const progs = [];
+      for (const p of await atList('Programs')) { programNames[p.id] = p.fields.Program || ''; progs.push({ id: p.id, name: p.fields.Program || '' }); }
+      progs.sort((a, b) => a.name.localeCompare(b.name));
+      localStorage.setItem('ngft_programs', JSON.stringify(progs));
+    }
     catch (e) { console.warn('Programs pull failed:', e.message); }
 
     // ---- Enrollments (formerly "Courses") ----
@@ -2162,7 +2168,7 @@ function renderFlightHeaderBar(f) {
           <label class="field-label">Course</label>
           <select onchange="pickCourse(this.value)" ${!f.header.studentId ? 'disabled' : ''}>
             <option value="">— none —</option>
-            ${courses.filter(c => !f.header.studentId || c.studentId === f.header.studentId).map(c => `<option value="${c.id}" ${f.header.courseId === c.id ? 'selected' : ''}>${escapeHtml(c.course_name)}</option>`).join('')}
+            ${courses.filter(c => f.header.studentId && c.studentId === f.header.studentId).map(c => `<option value="${c.id}" ${f.header.courseId === c.id ? 'selected' : ''}>${escapeHtml(c.course_name)}</option>`).join('')}
             ${f.header.studentId ? '<option value="__new__">＋ Add new course...</option>' : ''}
           </select>
         </div>
@@ -2208,10 +2214,20 @@ function pickStudent(value) {
 }
 function pickCourse(value) {
   if (value === '__new__') {
-    const name = prompt('Course name (e.g. "Initial CE-525 — 2026"):');
-    if (!name || !name.trim()) { renderCurrentView(); return; }
+    // Each student gets their own enrollment, named "Student - Program - Mon YYYY" (Arne 19 Dec 2026).
     const f = getFlightById(currentFlightId);
-    const c = newCourse(name.trim(), f.header.studentId);
+    const st = getStudentById(f.header.studentId);
+    if (!st) { toast('Choose the student first', 'warn'); renderCurrentView(); return; }
+    const progs = JSON.parse(localStorage.getItem('ngft_programs') || '[]');
+    if (!progs.length) { toast('Tap Setup > Refresh from Airtable first to load the programs', 'warn'); renderCurrentView(); return; }
+    const pick = prompt('New course for ' + st.name + '\n\nProgram number:\n' + progs.map((p, i) => (i + 1) + '. ' + p.name).join('\n'));
+    const prog = progs[parseInt(pick, 10) - 1];
+    if (!prog) { renderCurrentView(); return; }
+    const d = f.header.date ? new Date(f.header.date + 'T12:00:00') : new Date();
+    const mon = d.toLocaleString('en-US', { month: 'short' }) + ' ' + d.getFullYear();
+    const c = newCourse(st.name + ' - ' + prog.name + ' - ' + mon, st.id);
+    c.program = prog.name; c.programAirtableId = prog.id;
+    if (f.header.date) c.start_date = f.header.date;
     courses.push(c);
     saveCourses();
     enqueueSync('course', c.id, 'create');

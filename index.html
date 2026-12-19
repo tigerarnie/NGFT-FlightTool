@@ -1072,7 +1072,54 @@ const MTR_CARDS = {
       { id: 'b9', task: 'Emergency Procedures & Memory Items', acs: 'AA.VII.A', tgt: '3' },
     ],
   },
+  // TR-1: initial PIC type rating AND 61.58 PIC proficiency check (same card, same items).
+  // Section A = ATP & Type Rating ACS FAA-S-ACS-11A, Appendix 1 task table
+  // "Addition of a Type Rating ... and Proficiency Check Requirements", Airplane Multiengine Land.
+  // Section B = NGFT standing airmanship block (same item ids as MTR-1). Approved by Arne 19 Dec 2026.
+  'TR-1': {
+    id: 'TR-1', name: 'Type Rating / 61.58',
+    labelA: 'A.  ACS Areas of Operation & Tasks  —  FAA-S-ACS-11A (type rating / 61.58)',
+    areaA: [
+      { id: 't01', task: 'Operation of Systems', acs: 'AA.I.A', tgt: '3' },
+      { id: 't02', task: 'Performance and Limitations', acs: 'AA.I.B', tgt: '3' },
+      { id: 't03', task: 'Preflight Assessment', acs: 'AA.II.A', tgt: '3' },
+      { id: 't04', task: 'Powerplant Start', acs: 'AA.II.B', tgt: '3' },
+      { id: 't05', task: 'Taxiing', acs: 'AA.II.C', tgt: '3' },
+      { id: 't06', task: 'Before Takeoff Checks', acs: 'AA.II.E', tgt: '3' },
+      { id: 't07', task: 'Normal Takeoff and Climb', acs: 'AA.III.A', tgt: '3' },
+      { id: 't08', task: 'Normal Approach and Landing', acs: 'AA.III.B', tgt: '3' },
+      { id: 't09', task: 'Rejected Takeoff', acs: 'AA.III.I', tgt: '3' },
+      { id: 't10', task: 'Go-Around / Rejected Landing', acs: 'AA.III.J', tgt: '3' },
+      { id: 't11', task: 'Steep Turns', acs: 'AA.IV.A', tgt: '3' },
+      { id: 't12', task: 'Recovery from Unusual Flight Attitudes', acs: 'AA.IV.B', tgt: '3' },
+      { id: 't13', task: 'Specific Flight Characteristics', acs: 'AA.IV.C', tgt: '3' },
+      { id: 't14', task: 'Partial Flap Configuration Stall Prevention', acs: 'AA.V.A', tgt: '3' },
+      { id: 't15', task: 'Clean Configuration Stall Prevention', acs: 'AA.V.B', tgt: '3' },
+      { id: 't16', task: 'Landing Configuration Stall Prevention', acs: 'AA.V.C', tgt: '3' },
+      { id: 't17', task: 'Instrument Takeoff', acs: 'AA.VI.A', tgt: '3' },
+      { id: 't18', task: 'Departure Procedures', acs: 'AA.VI.B', tgt: '3' },
+      { id: 't19', task: 'Arrival Procedures', acs: 'AA.VI.C', tgt: '3' },
+      { id: 't20', task: 'Non-precision Approaches', acs: 'AA.VI.D', tgt: '3' },
+      { id: 't21', task: 'Precision Approaches', acs: 'AA.VI.E', tgt: '3' },
+      { id: 't22', task: 'Landing from a Precision Approach', acs: 'AA.VI.F', tgt: '3' },
+      { id: 't23', task: 'Circling Approach', acs: 'AA.VI.G', tgt: '3' },
+      { id: 't24', task: 'Landing from a Circling Approach', acs: 'AA.VI.H', tgt: '3' },
+      { id: 't25', task: 'Missed Approaches', acs: 'AA.VI.I', tgt: '3' },
+      { id: 't26', task: 'Holding Procedures', acs: 'AA.VI.J', tgt: '3' },
+      { id: 't27', task: 'Emergency Procedures', acs: 'AA.VII.A', tgt: '3' },
+      { id: 't28', task: 'Powerplant Failure During Takeoff', acs: 'AA.VII.B', tgt: '3' },
+      { id: 't29', task: 'Inflight Powerplant Failure and Restart', acs: 'AA.VII.D', tgt: '3' },
+      { id: 't30', task: 'Approach and Landing with a Powerplant Failure (Simulated)', acs: 'AA.VII.E', tgt: '3' },
+      { id: 't31', task: 'Precision Approach (Manually Flown) with a Powerplant Failure (Simulated)', acs: 'AA.VII.F', tgt: '3' },
+      { id: 't32', task: 'Landing from a No Flap or Nonstandard Flap Approach', acs: 'AA.VII.G', tgt: '3' },
+      { id: 't33', task: 'After Landing, Parking, and Securing', acs: 'AA.VIII.A', tgt: '3' },
+    ],
+    areaB: null, // filled below from MTR-1
+  },
 };
+MTR_CARDS['TR-1'].areaB = MTR_CARDS['MTR-1'].areaB.map(i => ({ ...i }));
+// Arne 19 Dec 2026: VNAV stays graded on TR-1.
+MTR_CARDS['TR-1'].areaB.push({ id: 'b10', task: 'VNAV Procedures & Vertical Path Management', acs: 'NGFT', tgt: '3' });
 const GRADE_OPTIONS = ['', '4', '3', '2', '1', 'NG', 'NA', 'R'];
 function mtrCard(id) { return MTR_CARDS[id] || MTR_CARDS['MTR-1']; }
 function mtrItems(card) {
@@ -2604,7 +2651,7 @@ function renderGradebookTab(f) {
     <table class="g-table">
       <thead><tr><th>#</th><th>Task / Maneuver</th><th>ACS</th><th>TGT</th><th>Grade</th><th>Remarks</th></tr></thead>
       <tbody>
-        ${areaRows(card.areaA, 'A.  Mission-Specific Tasks  —  set by the ' + card.id + ' card')}
+        ${areaRows(card.areaA, card.labelA || ('A.  Mission-Specific Tasks  —  set by the ' + card.id + ' card'))}
         ${areaRows(card.areaB, 'B.  Airmanship, SRM & Systems  —  graded every mission')}
       </tbody>
     </table>

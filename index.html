@@ -2998,6 +2998,7 @@ const NGFT_LOGO_SRC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfQAAACyCAY
 // lowest first. Progress columns show each flight when more than one is graded.
 // Targets split: ACS standard 2, NGFT target from the card.
 // ============================================================
+const TOP_N = 3;   // Arne 20 Dec 2026: report boxes show only the biggest items
 function reportFlights(f) {
   if (!f.header.studentId) return [f];
   const s = getStudentById(f.header.studentId);
@@ -3082,7 +3083,6 @@ function buildClientReportHtml(f, withToolbar) {
   sumParts.push(D.belowTgt ? `${D.belowTgt} below NGFT target` : 'all at NGFT target');
 
   const assess = D.fl.map(x => x.grade.assessment).filter(Boolean);
-  const wentWell = [...new Set(D.fl.map(x => (x.clear || {}).actionsWorked).filter(Boolean))];
   const flightRows = D.fl.map((x, i) => {
     const hh = x.grade.hours || {};
     const v = k => e(hh[k] || '–');
@@ -3117,6 +3117,7 @@ h2 { break-after:avoid; font-size:10.5pt; letter-spacing:1px; color:#15325C; tex
 .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
 .box { background:#f1f6f2; border-left:3px solid #2e8b57; border-radius:4px; padding:6px 10px; } .box.amber { background:#fdf2ea; border-left-color:#E8713A; }
 .box h3 { margin:0 0 3px; font-size:8.5pt; letter-spacing:1px; text-transform:uppercase; color:#2e8b57; } .box.amber h3 { color:#c25a24; }
+.box li.more { list-style:none; margin-left:-15px; color:#808080; font-size:8pt; }
 .box h3 span { font-weight:400; color:#888; font-size:7pt; } .box ul { margin:0; padding-left:15px; } .box li { margin:1px 0; }
 table { width:100%; border-collapse:collapse; font-size:8.3pt; }
 th { text-align:left; font-size:6.8pt; letter-spacing:.8px; color:#fff; background:#15325C; padding:4px 5px; text-transform:uppercase; }
@@ -3149,15 +3150,15 @@ ${withToolbar ? `<div class="toolbar"><b>NGFT Flight Training Report</b><div><bu
 <div><b>Event</b><div class="v">${e(G.event || '–')}</div></div>
 <div><b>Mission</b><div class="v">${e(G.mission || '–')}</div></div>
 <div><b>Graded items</b><div class="v" style="font-size:9.5pt">${e(sumParts.join(' · '))}</div></div>
-<div class="ov"><b>Overall grade</b><div class="big">${e(G.overall || '–')}</div><small>${multi ? 'latest flight' : 'this flight'}</small></div>
+<div class="ov"><b>Overall grade</b><div class="big">${e(G.overall || '–')}</div></div>
 </div>
 ${f.report.notes ? `<p style="margin:9px 0 0">${e(f.report.notes).replace(/\n/g, '<br>')}</p>` : ''}
 <h2>Instructor assessment</h2>
 ${assess.length ? assess.map(a => `<p style="margin:3px 0">${e(a).replace(/\n/g, '<br>')}</p>`).join('') : `<p>${ph('Write your assessment in the Grade tab.')}</p>`}
 ${progress}
 <div class="two">
-<div class="box"><h3>Strengths <span>(every item graded 4)</span></h3><ul>${D.strengths.map(i => `<li>${e(i.task)}</li>`).join('') || `<li>${ph('No item graded 4')}</li>`}${wentWell.map(t => `<li>${e(t)}</li>`).join('')}</ul></div>
-<div class="box amber"><h3>Focus areas <span>(every item below 3, lowest first)</span></h3><ul>${D.focus.map(i => `<li>${e(i.task)}: ${i.n}${i.remark ? '. ' + e(i.remark) : ''}</li>`).join('') || `<li>${ph('No item below 3')}</li>`}</ul></div>
+<div class="box"><h3>Strengths <span>(graded 4)</span></h3><ul>${D.strengths.slice(0, TOP_N).map(i => `<li>${e(i.task)}</li>`).join('') || `<li>${ph('No item graded 4')}</li>`}${D.strengths.length > TOP_N ? `<li class="more">+ ${D.strengths.length - TOP_N} more in the table</li>` : ''}</ul></div>
+<div class="box amber"><h3>Focus areas <span>(below 3, lowest first)</span></h3><ul>${D.focus.slice(0, TOP_N).map(i => `<li>${e(i.task)} <b>${i.n}</b></li>`).join('') || `<li>${ph('No item below 3')}</li>`}${D.focus.length > TOP_N ? `<li class="more">+ ${D.focus.length - TOP_N} more in the table</li>` : ''}</ul></div>
 </div>
 <h2>Graded items</h2>
 <table><thead><tr><th>Ref</th><th>Task</th><th class="c">ACS std</th><th class="c">NGFT tgt</th>${cols.map(c => `<th class="c">F${c.i + 1}</th>`).join('')}<th class="c">${multi ? 'Latest' : 'Grade'}</th></tr></thead><tbody>

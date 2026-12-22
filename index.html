@@ -1774,8 +1774,9 @@ async function pullFromAirtable() {
       // report
       f.report.notes    = fl.report_notes || '';
       if (fl.report_summary_json) { try { f.report.summary = JSON.parse(fl.report_summary_json); } catch (e) {} }
-      f.report.sent     = !!fl.report_sent;
-      f.report.sentDate = fl.report_sent_date || '';
+      f.report.summarySentDate = fl.summary_sent_date || '';
+      f.report.sent     = !!fl.report_sent || !!fl.summary_sent_date;
+      f.report.sentDate = fl.report_sent_date || fl.summary_sent_date || '';
 
       if (!existing) flights.push(f);
     }
@@ -2871,16 +2872,19 @@ function renderReportTab(f) {
     </div>
 
     <div class="card">
-      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-        <div>
-          <div style="font-size:13px; font-weight:600;">Email the summary to your client</div>
-          <div style="font-size:12px; color:var(--gray); margin-top:2px;">
-            1. Save the two-page PDF from the print window. 2. Attach it to the email that opens, check it and send it yourself.
-            ${student && student.email ? `<br>To: ${escapeHtml(student.email)}` : "<br>⚠ No client email on file: add it to the pilot first."}
-          </div>
-        </div>
-        <button class="btn btn-primary" onclick="emailSummaryToClient()">📧 Save PDF &amp; Email</button>
+      <div style="font-size:13px; font-weight:600;">Email the summary to your client</div>
+      <div style="font-size:12px; color:var(--gray); margin-top:2px;">
+        The app makes the two-page PDF and Airtable emails it from your Gmail, with you in blind copy. Send a test to yourself first.
+        ${student && student.email ? `<br>Client: ${escapeHtml(student.email)}` : "<br>⚠ No client email on file: add it to the pilot first."}
+        ${f.report.summarySentDate ? `<br>✓ Emailed to client on ${escapeHtml(f.report.summarySentDate)}` : ''}
       </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+        <button class="btn btn-ghost" onclick="previewSummaryPdf()">📄 View PDF</button>
+        <button class="btn btn-ghost" onclick="sendSummary('Test to Arne')">✉ Send test to me</button>
+        <button class="btn btn-primary" onclick="sendSummary('Client')" ${student && student.email ? '' : 'disabled'}>📧 Send to client</button>
+        <button class="btn btn-ghost btn-sm" onclick="emailSummaryToClient()" title="Print window and your own mail program">Send it myself</button>
+      </div>
+      <div id="sendStatus" style="font-size:12px; margin-top:8px; color:var(--gray);"></div>
     </div>
 
     <div class="card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
@@ -2911,6 +2915,113 @@ function emailSummaryToClient() {
   const body = `${first ? first + ',' : 'Hello,'}\n\nattached is the summary of your training with NGFT, with my recommendations and the NGFT mentor modules.\n\nFly safe,\nArne Haeussler\nNextGen Flight Training\n(480) 269-2292`;
   const to = student && student.email ? student.email : '';
   setTimeout(() => { window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; }, 400);
+}
+// ---- One-click send (Arne 22 Dec 2026) ----
+// The app makes the two-page PDF, places it on the flight in Airtable (summary_pdf) and sets
+// summary_send. The Airtable automation "Client summary: email the PDF" emails it from Arne's Gmail.
+function loadScriptOnce(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[data-src="${src}"]`)) return res();
+    const s = document.createElement('script');
+    s.src = src; s.charset = 'utf-8'; s.dataset.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src));
+    document.head.appendChild(s);
+  });
+}
+async function makeSummaryPdf(f) {
+  await loadScriptOnce('./vendor/html2canvas.min.js');
+  await loadScriptOnce('./vendor/jspdf.umd.min.js');
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:8.5in;height:11in;border:0;';
+  document.body.appendChild(fr);
+  try {
+    const html = buildClientReportHtml(f, false).replace('</style>',
+      '.page{padding:0 !important;max-width:7.3in;margin:0;} .p2{margin-top:0 !important;} .toolbar{display:none;}</style>');
+    await new Promise(r => { fr.onload = r; fr.srcdoc = html; });
+    const doc = fr.contentDocument;
+    await Promise.all([...doc.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    if (doc.fonts && doc.fonts.ready) await doc.fonts.ready;
+    const page = doc.querySelector('.page'), p2 = doc.querySelector('.p2');
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: false });
+    const MX = 0.6, MY = 0.5, W = 8.5 - 2 * MX, H = 11 - 2 * MY;
+    const shoot = async (el, first) => {
+      const canvas = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: el.ownerDocument.documentElement.scrollWidth });
+      const r = el.getBoundingClientRect();
+      let w = W, h = W * canvas.height / canvas.width;
+      if (h > H) { h = H; w = H * canvas.width / canvas.height; }   // shrink to fit one page
+      const k = w / r.width;
+      if (!first) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', MX, MY, w, h);
+      el.querySelectorAll('a[href^="http"]').forEach(a => {
+        if (p2 && el === page && p2.contains(a)) return;
+        const b = a.getBoundingClientRect();
+        pdf.link(MX + (b.left - r.left) * k, MY + (b.top - r.top) * k, b.width * k, b.height * k, { url: a.href });
+      });
+    };
+    if (p2) p2.style.display = 'none';
+    await shoot(page, true);
+    if (p2) { p2.style.display = ''; await shoot(p2, false); }
+    const u8 = new Uint8Array(pdf.output('arraybuffer'));
+    let bin = '';
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(bin);
+  } finally { fr.remove(); }
+}
+function summaryPdfName(f) {
+  const st = getStudentById(f.header.studentId);
+  const nm = (st && st.name ? st.name : 'Pilot').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `NGFT_Training-Summary_${nm}_${(f.header.date || new Date().toISOString().slice(0, 10))}.pdf`;
+}
+async function sendSummary(mode) {
+  const f = getFlightById(currentFlightId);
+  if (!f) return;
+  const student = getStudentById(f.header.studentId);
+  if (!settings.airtableToken || !settings.airtableBase) { toast('Set up Airtable first (Setup tab)', 'warn'); return; }
+  if (!navigator.onLine) { toast('Offline: connect to send', 'warn'); return; }
+  if (mode === 'Client') {
+    if (!student || !student.email) { toast('No client email on file: add it to the pilot first', 'warn'); return; }
+    if (!confirm(`Email the training summary (2 pages) to ${student.name} at ${student.email}?\n\nYou get a blind copy.`)) return;
+  }
+  const st = document.getElementById('sendStatus');
+  const say = t => { if (st) st.textContent = t; };
+  try {
+    say('Saving the flight…');
+    if (!f.airtableId) { await syncFlightToAirtable(f); }
+    const g = getFlightById(currentFlightId);
+    if (!g.airtableId) throw new Error('Flight is not in Airtable yet: Refresh, then try again');
+    say('Making the PDF…');
+    const b64 = await makeSummaryPdf(g);
+    if (b64.length > 6.6e6) throw new Error('PDF is over 5 MB');
+    const base = settings.airtableBase, rec = g.airtableId;
+    say('Placing the PDF on the flight…');
+    await atFetch(`/v0/${base}/Flights/${rec}`, { method: 'PATCH', body: JSON.stringify({ fields: { summary_pdf: [], summary_send: null } }) });
+    const up = await fetch(`https://content.airtable.com/v0/${base}/${rec}/summary_pdf/uploadAttachment`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${settings.airtableToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: 'application/pdf', filename: summaryPdfName(g), file: b64 }),
+    });
+    if (!up.ok) { const t = await up.text().catch(() => ''); throw new Error(`PDF upload ${up.status}: ${t.slice(0, 160)}`); }
+    say('Handing over for sending…');
+    await atFetch(`/v0/${base}/Flights/${rec}`, { method: 'PATCH', body: JSON.stringify({ fields: { summary_send: mode }, typecast: true }) });
+    const msg = mode === 'Client' ? `Sent to Airtable for email to ${student.email}` : 'Test sent to Airtable for email to you';
+    say(msg + ' ✓ (arrives in about a minute)');
+    toast(msg, 'success');
+  } catch (e) {
+    console.error(e);
+    say('Not sent: ' + e.message);
+    toast('Not sent: ' + e.message, 'warn');
+  }
+}
+async function previewSummaryPdf() {
+  const f = getFlightById(currentFlightId);
+  if (!f) return;
+  const w = window.open('', '_blank');
+  try {
+    const b64 = await makeSummaryPdf(f);
+    const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    if (w) w.location.href = url; else window.open(url, '_blank');
+  } catch (e) { if (w) w.close(); toast('PDF failed: ' + e.message, 'warn'); }
 }
 function refreshReportPreview() {
   const el = document.getElementById('reportPreview');

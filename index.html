@@ -1445,6 +1445,7 @@ function flightToAirtableFieldsTiered(f) {
     flysto_link: (f.grade && f.grade.flysto) || '',
     training_airports: f.header.trainingAirports || '',
     report_notes: f.report.notes || '',
+    report_summary_json: JSON.stringify(f.report.summary || {}),
     report_sent: !!f.report.sent,
     send_to_client: !!f.report.sendToClient,
   };
@@ -1770,6 +1771,7 @@ async function pullFromAirtable() {
 
       // report
       f.report.notes    = fl.report_notes || '';
+      if (fl.report_summary_json) { try { f.report.summary = JSON.parse(fl.report_summary_json); } catch (e) {} }
       f.report.sent     = !!fl.report_sent;
       f.report.sentDate = fl.report_sent_date || '';
 
@@ -2819,15 +2821,21 @@ function setMissionCard(id) { updateFlight(currentFlightId, f => { f.grade.missi
 // RENDER: REPORT TAB
 // ============================================================
 function renderReportTab(f) {
-  const generated = generateReport(f);
   const student = getStudentById(f.header.studentId);
+  const S = summaryFor(f);
+  const fld = (key, label, hint, rows) => `
+        <div class="field"><label class="field-label">${label}</label>
+          ${rows === 1
+            ? `<input type="text" value="${escapeHtml(S[key])}" onchange="updSummary('${key}', this.value)">`
+            : `<textarea rows="${rows}" onchange="updSummary('${key}', this.value)">${escapeHtml(S[key])}</textarea>`}
+          ${hint ? `<div style="font-size:11px;color:var(--gray);margin-top:2px;">${hint}</div>` : ''}
+        </div>`;
   return `
     <div class="report-intro">
-      <div class="hdr">Client Training Report</div>
+      <div class="hdr">Client Training Summary</div>
       <div class="body">
-        One report for the whole course: it sums up every grade sheet of this pilot on this mission card
-        (latest grade per item, grade 4 = strength, below 3 = focus area, progress per flight).
-        Print / PDF gives the NGFT layout shown below.
+        One summary for the whole course, drafted from every grade sheet of this pilot on this mission card.
+        Change any text below; the preview updates. Grade sheets stay internal.
       </div>
     </div>
 
@@ -2835,22 +2843,29 @@ function renderReportTab(f) {
       <div class="card-header">
         <div class="card-letter navy">✎</div>
         <div>
-          <div class="card-title">Instructor Notes to Client</div>
-          <div class="card-subtitle">Personal message, context, or softened framing. Appears at top of report.</div>
+          <div class="card-title">Summary Text</div>
+          <div class="card-subtitle">Drafted from the grade sheets. Your changes are kept.</div>
         </div>
       </div>
       <div class="card-body">
-        <div class="field"><textarea rows="4" placeholder="Dear [client], thank you for the flight on... It was a productive session. Overall, I was impressed by..." onchange="updReportNotes(this.value)">${escapeHtml(f.report.notes)}</textarea></div>
+        ${fld('result', 'Result', '', 1)}
+        ${fld('overall', 'Overall', 'e.g. Meets the NGFT standard. Leave empty to hide.', 1)}
+        <div class="field"><label class="field-label">Personal note (optional, top of the summary)</label>
+          <textarea rows="2" onchange="updReportNotes(this.value); refreshReportPreview();">${escapeHtml(f.report.notes)}</textarea></div>
+        ${fld('conducted', 'Training conducted', '', 4)}
+        ${fld('wentWell', 'What went well', 'One item per line, three at most.', 3)}
+        ${fld('improve', 'Where to improve', 'One item per line, three at most.', 3)}
+        ${fld('tips', 'How to improve', 'One line per topic: Topic: tip', 4)}
+        ${fld('modules', 'Recommended modules', 'One line per module: Type | Name | Description | Why. Three at most.', 3)}
+        <button class="btn btn-ghost btn-sm" onclick="redraftSummary()">↺ Redraft all from grade sheets</button>
       </div>
     </div>
 
     <div class="card">
       <div class="report-action-bar">
-        <button class="btn btn-ghost btn-sm" onclick="copyReportText()">⎘ Copy Text</button>
-        <button class="btn btn-secondary" onclick="downloadReportDocx()">⬇ Download DOCX</button>
         <button class="btn btn-primary" onclick="printReport()">🖨 Print / PDF</button>
       </div>
-      <iframe id="reportPreview" title="Client report preview" style="width:100%;height:1100px;border:1px solid var(--border, #ddd);border-radius:6px;background:#fff;" srcdoc="${escapeHtml(buildClientReportHtml(f, false))}"></iframe>
+      <iframe id="reportPreview" title="Training summary preview" style="width:100%;height:1150px;border:1px solid #ddd;border-radius:6px;background:#fff;" srcdoc="${escapeHtml(buildClientReportHtml(f, false))}"></iframe>
     </div>
 
     <div class="card">
@@ -2883,6 +2898,20 @@ function renderReportTab(f) {
       </button>
     </div>
   `;
+}
+function refreshReportPreview() {
+  const el = document.getElementById('reportPreview');
+  const f = getFlightById(currentFlightId);
+  if (el && f) el.srcdoc = buildClientReportHtml(f, false);
+}
+function updSummary(key, value) {
+  updateFlight(currentFlightId, f => { if (!f.report.summary) f.report.summary = {}; f.report.summary[key] = value; });
+  refreshReportPreview();
+}
+function redraftSummary() {
+  if (!confirm('Replace all summary text with a fresh draft from the grade sheets?')) return;
+  updateFlight(currentFlightId, f => { f.report.summary = {}; });
+  renderCurrentView();
 }
 function updReportNotes(value) { updateFlight(currentFlightId, f => { f.report.notes = value; }); }
 function markReportSent() {
@@ -3048,130 +3077,150 @@ function reportData(f) {
   return { fl, last, card, items, graded, notFlown, strengths, focus, belowAcs, belowTgt, gradedFlights, improved, declined };
 }
 
+// ============================================================
+// CLIENT TRAINING SUMMARY (Arne 21-22 Dec 2026): not a grade sheet. A short,
+// helpful summary of training conducted and how to improve, leading to
+// recommendations and suitable NGFT mentor modules, with the Mentor Program
+// box as embedded marketing. The app drafts every part from the grade sheets;
+// Arne edits the text in the Report tab before printing. Grade sheets stay internal.
+// ============================================================
+const OVERALL_WORDS = { '4': 'Exceeds the NGFT standard', '3': 'Meets the NGFT standard', '2': 'Meets the ACS standard', '1': 'Below the ACS standard' };
+// Improvement tips, matched by words in the task name. First match wins.
+const IMPROVE_TIPS = [
+  { k: /checklist|flows/i, topic: 'Checklist discipline', tip: 'Read every checklist aloud and confirm each item, also when busy. Use the NGFT flows, then the checklist, before takeoff and before landing.' },
+  { k: /steep turn|unusual|upset|stall/i, topic: 'Maneuvers and upset recovery', tip: 'Set bank and trim first, then cross-check pitch and altitude. In a stall or upset, unload, then use power without hesitation. Practice two to three times per quarter.' },
+  { k: /performance|limitation|weight/i, topic: 'Performance planning', tip: 'Work takeoff and landing distances for a hot, high or wet day before each trip, not only the limitations.' },
+  { k: /circling/i, topic: 'Circling approaches', tip: 'Brief the circling minimums, the maneuvering area and the missed approach before the approach. Level off at MDA in a level-off mode, not in glidepath mode.' },
+  { k: /approach|holding|arrival|departure|instrument|missed/i, topic: 'Instrument procedures', tip: 'Brief each procedure fully, set up the avionics early, and fly the approach stabilized by 1,000 ft above the runway.' },
+  { k: /landing|takeoff|go-around|rejected/i, topic: 'Takeoffs and landings', tip: 'Fly the briefed speeds and a stabilized final. Call out deviations and go around when the approach is not stable.' },
+  { k: /engine|powerplant failure|emergency|memory|fire/i, topic: 'Emergency procedures', tip: 'Review the memory items weekly. Fly the airplane first, then run the checklist, then talk.' },
+  { k: /fms|avionics|automation|vnav|autopilot/i, topic: 'Automation management', tip: 'Choose the level of automation for the phase of flight, verify every mode change on the flight mode annunciator, and hand-fly when automation does not do what you expect.' },
+  { k: /workload|situational|adm|risk|decision/i, topic: 'Workload and decision making', tip: 'Plan the high-workload phases on the ground, brief them, and set personal gates for when to slow down, hold or divert.' },
+  { k: /communication|atc|radio/i, topic: 'Communications', tip: 'Write down clearances, read back every altitude and heading, and ask when in doubt.' },
+  { k: /system|knowledge/i, topic: 'Systems knowledge', tip: 'Review one airplane system each week with the NGFT system animations and the AFM.' },
+];
+// NGFT module catalog (proposals 21 Dec 2026, to be confirmed by Arne).
+const NGFT_MODULES = [
+  { k: /steep turn|unusual|upset|stall/i, type: 'Flight module · 2 hrs', name: 'Upset & Stall Recovery', desc: 'Steep turns, stalls in all configurations and upset recovery, flown in your airplane.' },
+  { k: /checklist|flows|crew/i, type: 'Self-study · online', name: 'Checklist & Crew Discipline', desc: 'NGFT flows and checklist use under workload, with scenario practice.' },
+  { k: /performance|limitation|weight/i, type: 'Self-study · online', name: 'Performance Made Simple', desc: 'Takeoff and landing performance with real-world examples.' },
+  { k: /fms|avionics|automation|vnav|autopilot/i, type: 'Self-study · online', name: 'FMS Deep Dive', desc: 'The FMS pages and menus you use rarely, worked through step by step.' },
+  { k: /approach|circling|holding|arrival|departure|instrument|missed/i, type: 'Flight module · 2 hrs', name: 'Instrument Approaches & Circling', desc: 'Approach briefing, setup and flying, including circling and missed approaches.' },
+  { k: /engine|failure|emergency|memory|fire/i, type: 'Flight module · 2 hrs', name: 'Engine Failure & Emergencies', desc: 'Engine failures at critical points and emergency procedures in your airplane.' },
+  { k: /landing|takeoff|go-around|rejected/i, type: 'Flight module · 2 hrs', name: 'Takeoff & Landing Precision', desc: 'Speeds, stabilized approaches, crosswind and short-field technique.' },
+  { k: /workload|situational|adm|risk|decision|system|knowledge|communication/i, type: 'Self-study · online', name: 'Single-Pilot Workload & Decision Making', desc: 'Planning, briefing and decision gates for busy single-pilot phases.' },
+];
+function firstMatch(list, text) { return list.find(x => x.k.test(text)); }
+
+function draftSummary(f) {
+  const D = reportData(f);
+  const course = getCourseById(f.header.courseId);
+  const G = D.last.grade;
+  const n = D.fl.length;
+  const trained = D.graded.map(i => i.task);
+  const plain = t => t.replace(/\b([A-Z])([a-z]+)/g, (m, a, b) => a.toLowerCase() + b);
+  const shown = trained.slice(0, 14).map(plain);
+  const airports = [...new Set(D.fl.flatMap(x => [x.header.departure, ...(x.header.trainingAirports || '').split(/[,;\s]+/), x.header.destination]).map(a => (a || '').trim().toUpperCase()).filter(Boolean))];
+  let conducted = trained.length
+    ? `Over ${n === 1 ? 'one flight' : n + ' flights'} we trained ${shown.join(', ')}${trained.length > 14 ? ', and more' : ''}.`
+    : 'Describe the training conducted.';
+  if (airports.length) conducted += ` Airports used: ${airports.join(', ')}.`;
+  const topics = (list) => { const seen = new Set(), out = []; for (const i of list) { const m = firstMatch(IMPROVE_TIPS, i.task); const key = m ? m.topic : i.task; if (!seen.has(key)) { seen.add(key); out.push({ topic: key, tip: m ? m.tip : '', task: i.task }); } } return out; };
+  const weak = topics(D.focus).slice(0, 3);
+  const mods = []; const used = new Set();
+  for (const i of D.focus) { const m = firstMatch(NGFT_MODULES, i.task); if (m && !used.has(m.name)) { used.add(m.name); mods.push({ type: m.type, name: m.name, desc: m.desc, why: `${i.task} is the area to build on.` }); } if (mods.length === 3) break; }
+  return {
+    result: `${course ? (course.program || course.course_name) : 'Training'}: ${G.event ? G.event.toLowerCase() : 'in progress'}`,
+    overall: OVERALL_WORDS[G.overall] || '',
+    conducted,
+    wentWell: D.strengths.slice(0, 3).map(i => i.task).join('\n'),
+    improve: weak.map(w => w.topic).join('\n'),
+    tips: weak.map(w => `${w.topic}: ${w.tip || 'Practice this on your next flights.'}`).join('\n'),
+    modules: mods.map(m => `${m.type} | ${m.name} | ${m.desc} | ${m.why}`).join('\n'),
+  };
+}
+function summaryFor(f) {
+  const d = draftSummary(f);
+  const s = (f.report && f.report.summary) || {};
+  const out = {};
+  for (const k of Object.keys(d)) out[k] = (s[k] !== undefined && s[k] !== '') ? s[k] : d[k];
+  return out;
+}
+
 function buildClientReportHtml(f, withToolbar) {
   const D = reportData(f);
-  const L = D.last, h = L.header, G = L.grade;
+  const S = summaryFor(f);
+  const L = D.last, h = L.header;
   const student = getStudentById(f.header.studentId);
   const course = getCourseById(f.header.courseId);
   const e = escapeHtml;
   const ph = t => `<span class="ph">${e(t)}</span>`;
-  const multi = D.gradedFlights.length > 1;
-  const cols = multi ? D.fl.map((x, i) => ({ x, i })).filter(c => D.gradedFlights.includes(c.x)).slice(-6) : [];
+  const lines = t => (t || '').split('\n').map(x => x.trim()).filter(Boolean);
   const dates = D.fl.map(x => x.header.date).filter(Boolean);
   const dateTxt = dates.length ? (dates[0] === dates[dates.length - 1] ? rptLongDate(dates[0]) : `${rptLongDate(dates[0])} to ${rptLongDate(dates[dates.length - 1])}`) : '';
   const aircraft = [...new Set(D.fl.map(x => x.header.aircraft).filter(Boolean))].join(', ');
-  const badge = g => g ? `<span class="g g${/^[1-4]$/.test(g) ? g : 'x'}">${e(g)}</span>` : '';
+  const tot = rptSum(D.fl, 'total'), appr = rptSum(D.fl, 'appr'), ldg = rptSum(D.fl, 'ldg');
+  const tips = lines(S.tips).map(l => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; });
+  const mods = lines(S.modules).map(l => l.split('|').map(x => x.trim()));
+  const ul = (t, empty) => lines(t).map(x => `<li>${e(x)}</li>`).join('') || `<li>${ph(empty)}</li>`;
 
-  const rowsFor = (area, label) => {
-    const list = D.items.filter(i => i.area === area && i.n);
-    if (!list.length) return '';
-    let out = `<tr class="sec"><td colspan="${5 + cols.length}">${e(label)}</td></tr>`;
-    for (const i of list) {
-      const cls = i.acsStd && i.n < i.acsStd ? 'fail' : (i.n < i.tgtN ? 'low' : '');
-      out += `<tr class="${cls}"><td class="ref">${e(i.acs ? i.acs : 'NGFT')}</td><td>${e(i.task)}${i.remark ? `<div class="rm">${e(i.remark)}</div>` : ''}</td>` +
-        `<td class="c">${i.acsStd ? i.acsStd : '<span class="dash">–</span>'}</td><td class="c">${e(i.tgt)}</td>` +
-        cols.map(c => `<td class="c sm">${e(i.per[c.i] || '')}</td>`).join('') +
-        `<td class="c">${badge(i.latest)}</td></tr>`;
-    }
-    return out;
-  };
-  const labelA = D.card.labelA || 'A · Mission-specific tasks';
-  const labelB = D.card.labelB || 'B · Airmanship, SRM & Systems';
-
-  const sumParts = [`${D.graded.length} graded`];
-  sumParts.push(D.belowAcs ? `${D.belowAcs} below ACS` : 'all at or above ACS');
-  sumParts.push(D.belowTgt ? `${D.belowTgt} below NGFT target` : 'all at NGFT target');
-
-  const assess = D.fl.map(x => x.grade.assessment).filter(Boolean);
-  const flightRows = D.fl.map((x, i) => {
-    const hh = x.grade.hours || {};
-    const v = k => e(hh[k] || '–');
-    return `<tr><td class="c">${i + 1}</td><td>${e(rptLongDate(x.header.date))}</td><td>${e(x.header.departure || '')}</td>` +
-      `<td>${e(x.header.trainingAirports || '')}</td><td>${e(x.header.destination || '')}</td>` +
-      `<td class="c">${v('total')}</td><td class="c">${v('dual')}</td><td class="c">${v('actInst')}</td><td class="c">${v('appr')}</td><td class="c">${v('ldg')}</td>` +
-      `<td>${x.grade.flysto ? `<a href="${e(x.grade.flysto)}">FlySto</a>` : ''}</td></tr>`;
-  }).join('');
-  const totals = D.fl.length > 1 ? `<tr class="tot"><td></td><td colspan="4">Total</td>${['total','dual','actInst','appr','ldg'].map(k => `<td class="c">${rptSum(D.fl, k)}</td>`).join('')}<td></td></tr>` : '';
-
-  const progress = multi ? `<div class="prog"><b>Progress over ${D.gradedFlights.length} flights:</b> ${D.improved} item${D.improved === 1 ? '' : 's'} improved, ${D.declined} declined, ${D.graded.length - D.improved - D.declined} unchanged or graded once. Overall grade: ${D.gradedFlights.map(x => x.grade.overall || '–').join(' → ')}.</div>` : '';
-
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>NGFT Flight Training Report${student ? ' - ' + e(student.name) : ''}</title><style>
-@page { size: Letter; margin: 0.45in 0.55in; }
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>NGFT Training Summary${student ? ' - ' + e(student.name) : ''}</title><style>
+@page { size: Letter; margin: 0.5in 0.6in; }
 * { box-sizing: border-box; }
-body { font-family: Helvetica, Arial, sans-serif; color:#2B2B2B; margin:0; font-size:9.5pt; line-height:1.35; }
-.page { max-width: 7.4in; margin: 0 auto; padding: 18px 0 30px; }
+body { font-family: Helvetica, Arial, sans-serif; color:#2B2B2B; margin:0; font-size:9.6pt; line-height:1.36; }
+.page { max-width: 7.3in; margin: 0 auto; padding: 18px 0 30px; }
 .toolbar { position: sticky; top: 0; background:#15325C; color:#fff; padding:10px 18px; display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #E8713A; z-index:10; }
 .toolbar b { letter-spacing:1px; font-size:13px; } .tb { background:#E8713A; color:#fff; border:0; padding:7px 13px; border-radius:6px; font-weight:600; cursor:pointer; margin-left:6px; }
 .tb.sec { background:transparent; border:1px solid rgba(255,255,255,.5); }
 @media print { .toolbar { display:none; } .page { padding:0; } }
 .top { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #E8713A; padding-bottom:8px; }
-.top img { height:44px; } .ttl { text-align:right; } .ttl h1 { margin:0; font-size:19pt; color:#15325C; } .ttl div { font-size:8.5pt; color:#4A4A4A; }
-.info { display:grid; grid-template-columns: repeat(3,1fr); gap:4px 18px; margin:9px 0 10px; font-size:9pt; }
-.info b { display:block; font-size:6.8pt; letter-spacing:1px; color:#808080; text-transform:uppercase; font-weight:600; }
-.res { display:grid; grid-template-columns: 1fr 1fr 1.3fr 0.9fr; border:1px solid #15325C; border-radius:6px; overflow:hidden; }
-.res > div { padding:7px 10px; border-right:1px solid #dfe3ea; } .res b { display:block; font-size:6.8pt; letter-spacing:1px; color:#808080; text-transform:uppercase; font-weight:600; }
-.res .v { font-size:11pt; font-weight:700; color:#15325C; } .res .ov { background:#15325C; color:#fff; text-align:center; border:0; }
-.res .ov b { color:#E8713A; } .res .ov .big { font-size:22pt; font-weight:800; line-height:1; } .res .ov small { font-size:7.5pt; }
-h2 { break-after:avoid; font-size:10.5pt; letter-spacing:1px; color:#15325C; text-transform:uppercase; border-bottom:1px solid #808080; padding-bottom:2px; margin:12px 0 6px; }
-.ph { color:#9a9a9a; font-style:italic; }
-.two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
-.box { background:#f1f6f2; border-left:3px solid #2e8b57; border-radius:4px; padding:6px 10px; } .box.amber { background:#fdf2ea; border-left-color:#E8713A; }
-.box h3 { margin:0 0 3px; font-size:8.5pt; letter-spacing:1px; text-transform:uppercase; color:#2e8b57; } .box.amber h3 { color:#c25a24; }
-.box li.more { list-style:none; margin-left:-15px; color:#808080; font-size:8pt; }
-.box h3 span { font-weight:400; color:#888; font-size:7pt; } .box ul { margin:0; padding-left:15px; } .box li { margin:1px 0; }
-table { width:100%; border-collapse:collapse; font-size:8.3pt; }
-th { text-align:left; font-size:6.8pt; letter-spacing:.8px; color:#fff; background:#15325C; padding:4px 5px; text-transform:uppercase; }
-tr { break-inside:avoid; }
-td { padding:2px 5px; border-bottom:1px solid #e6e6e2; vertical-align:top; }
-td.c, th.c { text-align:center; width:40px; } td.sm { color:#4A4A4A; width:26px; } td.ref { width:58px; color:#4A4A4A; font-size:7.8pt; }
-tr.sec td { background:#eef1f6; color:#15325C; font-weight:700; font-size:7.8pt; letter-spacing:.5px; }
-tr.low td { background:#fdf2ea; } tr.fail td { background:#fbe3e3; } tr.tot td { font-weight:700; background:#f2f4f8; }
-.rm { font-style:italic; color:#4A4A4A; font-size:7.6pt; } .dash { color:#aaa; }
-.g { display:inline-block; min-width:18px; padding:0 5px; border-radius:3px; color:#fff; font-weight:700; font-size:8pt; }
-.g4 { background:#1f6f43; } .g3 { background:#2e8b57; } .g2 { background:#E8713A; } .g1 { background:#c0392b; } .gx { background:#888; }
-.prog { background:#eef1f6; border-radius:4px; padding:5px 9px; margin:6px 0 2px; font-size:8.6pt; }
-.nf { font-size:8.3pt; color:#4A4A4A; margin-top:4px; }
-.sig { break-inside:avoid; display:flex; justify-content:space-between; align-items:flex-end; border-top:2px solid #E8713A; margin-top:14px; padding-top:7px; font-size:8.6pt; }
-.sig .line { border-bottom:1px solid #808080; width:150px; height:24px; } .scale { font-size:7.3pt; color:#808080; margin-top:6px; }
-a { color:#15325C; }
+.top img { height:46px; } .ttl { text-align:right; } .ttl h1 { margin:0; font-size:20pt; color:#15325C; } .ttl div { font-size:9pt; color:#4A4A4A; }
+.info { display:grid; grid-template-columns: repeat(4,1fr); gap:4px 14px; margin:10px 0; font-size:9.3pt; }
+.info b { display:block; font-size:7pt; letter-spacing:1px; color:#808080; text-transform:uppercase; }
+.result { background:#15325C; color:#fff; border-radius:6px; padding:9px 14px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.result .big { font-size:13pt; font-weight:700; } .result small { color:#E8713A; letter-spacing:1px; font-weight:700; font-size:7.5pt; display:block; }
+h2 { break-after:avoid; font-size:10.5pt; letter-spacing:1px; color:#15325C; text-transform:uppercase; border-bottom:1px solid #808080; padding-bottom:2px; margin:11px 0 5px; }
+p { margin:4px 0; } .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px; }
+.box { background:#f1f6f2; border-left:3px solid #2e8b57; border-radius:4px; padding:7px 11px; } .box.amber { background:#fdf2ea; border-left-color:#E8713A; }
+.box h3 { margin:0 0 3px; font-size:8.6pt; letter-spacing:1px; text-transform:uppercase; color:#2e8b57; } .box.amber h3 { color:#c25a24; }
+ul { margin:0; padding-left:16px; } li { margin:2px 0; }
+table { border-collapse:collapse; width:100%; font-size:9.4pt; }
+.imp td { padding:5px 7px; vertical-align:top; border-bottom:1px solid #e6e6e2; } .imp td:first-child { font-weight:700; color:#15325C; width:30%; }
+.mods { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.mod { border:1px solid #dfe3ea; border-top:3px solid #E8713A; border-radius:5px; padding:7px 10px; font-size:9pt; break-inside:avoid; }
+.mod b { color:#15325C; font-size:9.6pt; display:block; } .mod .t { font-size:7.3pt; letter-spacing:1px; color:#E8713A; text-transform:uppercase; font-weight:700; }
+.why { color:#4A4A4A; font-style:italic; font-size:8.4pt; margin-top:3px; }
+.cta { margin-top:14px; background:#15325C; color:#fff; border-radius:6px; padding:11px 16px; display:flex; justify-content:space-between; align-items:center; gap:16px; break-inside:avoid; }
+.cta h3 { margin:0; color:#E8713A; font-size:11pt; } .cta p { font-size:9pt; } .cta .c { text-align:right; font-size:9pt; white-space:nowrap; }
+.sig { display:flex; justify-content:space-between; margin-top:12px; font-size:8.8pt; } .ph { color:#999; font-style:italic; }
+.note { font-size:7.5pt; color:#808080; margin-top:8px; }
 </style></head><body>
-${withToolbar ? `<div class="toolbar"><b>NGFT Flight Training Report</b><div><button class="tb" onclick="window.print()">🖨 Print / Save PDF</button><button class="tb sec" onclick="window.close()">✕ Close</button></div></div>` : ''}
+${withToolbar ? `<div class="toolbar"><b>NGFT Training Summary</b><div><button class="tb" onclick="window.print()">🖨 Print / Save PDF</button><button class="tb sec" onclick="window.close()">✕ Close</button></div></div>` : ''}
 <div class="page">
-<div class="top"><img src="${NGFT_LOGO_SRC}" alt="NGFT"><div class="ttl"><h1>Flight Training Report</h1><div>${e(course ? (course.program || course.course_name) : '')}${course ? ' · ' : ''}${e(D.card.id)} ${e(D.card.name || '')}</div></div></div>
+<div class="top"><img src="${NGFT_LOGO_SRC}" alt="NGFT"><div class="ttl"><h1>Training Summary</h1><div>${e(course ? (course.program || course.course_name) : '')}${aircraft ? ' · ' + e(aircraft) : ''}</div></div></div>
 <div class="info">
 <div><b>Pilot</b>${student ? e(student.name) : ph('no pilot selected')}</div>
 <div><b>${dates.length > 1 ? 'Dates' : 'Date'}</b>${e(dateTxt)}</div>
 <div><b>Airplane</b>${aircraft ? e(aircraft) : ph('airplane')}</div>
-<div><b>Course</b>${course ? e(course.course_name) : ph('no course selected')}</div>
-<div><b>Flights</b>${D.fl.length}</div>
 <div><b>Instructor</b>${e(h.pic || 'Arne Haeussler')}</div>
+<div><b>Flights</b>${D.fl.length}</div>
+<div><b>Flight time</b>${tot}</div>
+<div><b>Approaches</b>${appr}</div>
+<div><b>Landings</b>${ldg}</div>
 </div>
-<div class="res">
-<div><b>Event</b><div class="v">${e(G.event || '–')}</div></div>
-<div><b>Mission</b><div class="v">${e(G.mission || '–')}</div></div>
-<div><b>Graded items</b><div class="v" style="font-size:9.5pt">${e(sumParts.join(' · '))}</div></div>
-<div class="ov"><b>Overall grade</b><div class="big">${e(G.overall || '–')}</div></div>
-</div>
+<div class="result"><div><small>RESULT</small><span class="big">${e(S.result)}</span></div>${S.overall ? `<div style="text-align:right"><small>OVERALL</small><span class="big">${e(S.overall)}</span></div>` : ''}</div>
 ${f.report.notes ? `<p style="margin:9px 0 0">${e(f.report.notes).replace(/\n/g, '<br>')}</p>` : ''}
-<h2>Instructor assessment</h2>
-${assess.length ? assess.map(a => `<p style="margin:3px 0">${e(a).replace(/\n/g, '<br>')}</p>`).join('') : `<p>${ph('Write your assessment in the Grade tab.')}</p>`}
-${progress}
+<h2>Training conducted</h2>
+<p>${e(S.conducted).replace(/\n/g, '<br>')}</p>
 <div class="two">
-<div class="box"><h3>Strengths <span>(graded 4)</span></h3><ul>${D.strengths.slice(0, TOP_N).map(i => `<li>${e(i.task)}</li>`).join('') || `<li>${ph('No item graded 4')}</li>`}${D.strengths.length > TOP_N ? `<li class="more">+ ${D.strengths.length - TOP_N} more in the table</li>` : ''}</ul></div>
-<div class="box amber"><h3>Focus areas <span>(below 3, lowest first)</span></h3><ul>${D.focus.slice(0, TOP_N).map(i => `<li>${e(i.task)} <b>${i.n}</b></li>`).join('') || `<li>${ph('No item below 3')}</li>`}${D.focus.length > TOP_N ? `<li class="more">+ ${D.focus.length - TOP_N} more in the table</li>` : ''}</ul></div>
+<div class="box"><h3>What went well</h3><ul>${ul(S.wentWell, 'Add what went well')}</ul></div>
+<div class="box amber"><h3>Where to improve</h3><ul>${ul(S.improve, 'Add the areas to improve')}</ul></div>
 </div>
-<h2>Graded items</h2>
-<table><thead><tr><th>Ref</th><th>Task</th><th class="c">ACS std</th><th class="c">NGFT tgt</th>${cols.map(c => `<th class="c">F${c.i + 1}</th>`).join('')}<th class="c">${multi ? 'Latest' : 'Grade'}</th></tr></thead><tbody>
-${rowsFor('A', labelA)}${rowsFor('B', labelB)}
-</tbody></table>
-${D.notFlown.length && D.graded.length ? `<div class="nf"><b>Not yet graded:</b> ${D.notFlown.map(i => e(i.task)).join(', ')}.</div>` : ''}
-<h2>Next flight</h2>
-<p style="margin:3px 0"><b>Recommendation:</b> ${G.recommendation ? e(G.recommendation) : ph('Write the recommendation in the Grade tab.')}</p>
-${(L.clear || {}).trainingNeed ? `<p style="margin:3px 0"><b>Ground / self-study:</b> ${e(L.clear.trainingNeed)}</p>` : ''}
-<h2>Flights</h2>
-<table><thead><tr><th class="c">#</th><th>Date</th><th>Dep</th><th>Training airports</th><th>Arr</th><th class="c">Total</th><th class="c">Dual</th><th class="c">Act inst</th><th class="c">Appr</th><th class="c">Ldg</th><th>Track</th></tr></thead><tbody>${flightRows}${totals}</tbody></table>
-<div class="sig"><div><b>Arne Haeussler</b><br>President, NextGen Flight Training (NGFT)<br>ATP · CE-525 / CE-510 / CE-500 · CFI<br>103 S Stellar Parkway, Chandler, AZ 85226 · (480) 269-2292<br>arne@citationacademy.com · <a href="https://citationacademy.com">citationacademy.com</a></div><div style="text-align:right">Instructor signature<div class="line"></div></div></div>
-<div class="scale">Grading scale: 4 exceeds the NGFT target · 3 NGFT target · 2 meets the ACS standard · 1 below the ACS standard · NA not flown. Amber rows are below the NGFT target; red rows are below the ACS standard. ${multi ? 'F1, F2 … show the grade on each flight; Latest is the grade that counts. ' : ''}Grades are for training feedback; they are not an FAA practical test result.</div>
+${tips.length ? `<h2>How to improve</h2><table class="imp">${tips.map(t => `<tr><td>${e(t[0])}</td><td>${e(t[1])}</td></tr>`).join('')}</table>` : ''}
+${mods.length ? `<h2>Recommended next steps</h2><div class="mods">${mods.slice(0, 3).map(m => `<div class="mod"><span class="t">${e(m[0] || '')}</span><b>${e(m[1] || '')}</b>${e(m[2] || '')}${m[3] ? `<div class="why">Why: ${e(m[3])}</div>` : ''}</div>`).join('')}</div>` : ''}
+<div class="cta"><div><h3>Stay sharp between checkrides: NGFT Mentor Program</h3><p>A quarterly rhythm of short self-study modules and one mentor flight in your own airplane. Short, regular sessions keep your skills at checkride level all year, not just once a year.</p></div><div class="c"><b>Book your next session</b><br>(480) 269-2292<br>arne@citationacademy.com<br>citationacademy.com</div></div>
+<div class="sig"><div><b>Arne Haeussler</b>, President, NextGen Flight Training · ATP · CE-525 / CE-510 / CE-500 · CFI</div><div>Signature ____________________</div></div>
+<div class="note">This summary is for training feedback. The detailed grade sheets stay on file with NGFT and are available on request.</div>
 </div></body></html>`;
 }
 

@@ -9,7 +9,7 @@
 // - Emergency pages: network-only
 // ============================================================
 
-const CACHE_VERSION = 'ngft-v1.9.1';
+const CACHE_VERSION = 'ngft-v1.10.0';
 const APP_SHELL = [
   './',
   './index.html',

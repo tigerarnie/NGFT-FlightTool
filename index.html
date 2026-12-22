@@ -3104,9 +3104,10 @@ const IMPROVE_TIPS = [
 ];
 // NGFT module catalog (proposals 21 Dec 2026, to be confirmed by Arne).
 const NGFT_MODULES = [
-  { k: /steep turn|unusual|upset|stall/i, type: 'Flight module · 2 hrs', name: 'Upset & Stall Recovery', desc: 'Steep turns, stalls in all configurations and upset recovery, flown in your airplane.' },
+  { k: /steep turn|unusual|upset|stall/i, type: 'Flight module · 2 hrs', name: 'Stall Prevention & Upset Recovery', desc: 'Steep turns, stalls in all configurations and upset recovery, flown in your airplane.' },
   { k: /checklist|flows|crew/i, type: 'Self-study · online', name: 'Checklist & Crew Discipline', desc: 'NGFT flows and checklist use under workload, with scenario practice.' },
-  { k: /performance|limitation|weight/i, type: 'Self-study · online', name: 'Performance Made Simple', desc: 'Takeoff and landing performance with real-world examples.' },
+  { k: /performance|limitation|weight/i, type: 'Self-study · online', name: 'Performance Deep Dive', desc: 'The science and regulations behind takeoff, climb and landing performance, why they matter to safety, and simple techniques for every flight.' },
+  { k: /mission preparation|risk|situational|adm/i, type: 'Self-study · online', name: 'Citation Safety: Trends & Lessons', desc: 'Accident statistics and trends, good and bad techniques, common practices and lessons learned.' },
   { k: /fms|avionics|automation|vnav|autopilot/i, type: 'Self-study · online', name: 'FMS Deep Dive', desc: 'The FMS pages and menus you use rarely, worked through step by step.' },
   { k: /approach|circling|holding|arrival|departure|instrument|missed/i, type: 'Flight module · 2 hrs', name: 'Instrument Approaches & Circling', desc: 'Approach briefing, setup and flying, including circling and missed approaches.' },
   { k: /engine|failure|emergency|memory|fire/i, type: 'Flight module · 2 hrs', name: 'Engine Failure & Emergencies', desc: 'Engine failures at critical points and emergency procedures in your airplane.' },
@@ -3162,8 +3163,9 @@ const MENTOR_PAGE_MODULES = {
     ['Engine Failure & Emergencies', 'Simulated engine failures from takeoff to landing, memory items and checklist use.', 'Directional control and the right action first.'],
   ],
   self: [
+    ['Performance Deep Dive', 'The science and regulations behind takeoff, climb and landing performance, and why they matter to safety.', 'Complex data, simple habits for every flight.'],
+    ['Citation Safety: Trends & Lessons', 'Accident statistics and trends, good and bad techniques, common practices and lessons learned.', 'Lessons learned before they are needed.'],
     ['Checklist & Crew Discipline', 'Flows, checklist use and annunciator response, with interruptions and high workload.', 'No missed items when the cockpit gets busy.'],
-    ['Performance Made Simple', 'Takeoff, climb and landing performance for hot, high and wet runways, on real trips.', 'Runway margins known before every departure.'],
     ['FMS Deep Dive', 'FMS-3000 exercises from flight plan to late runway change and diversion.', 'Confident FMS use, even after weeks away.'],
     ['Single-Pilot Workload & Decision Making', 'Threat and error management, task priorities and diversion decisions in flight scenarios.', 'Staying ahead of the airplane, alone.'],
   ],
@@ -3173,7 +3175,7 @@ function mentorModulesPageHtml() {
   const cards = list => list.map(m => `<div class="c"><h3>${e(m[0])}</h3><p>${e(m[1])}</p><p class="gn">${e(m[2])}</p></div>`).join('');
   return `<div class="p2">
 <div class="hero"><img class="l" src="${NGFT_LOGO_DARK_SRC}" alt="NGFT"><img class="a" src="${NGFT_JET_SRC}" alt=""><h1>Mentor Modules</h1><p>Focused Citation training between recurrent checks. Choose the modules that fit your flying.</p></div>
-<div class="mn"><p>Each module works on one skill area. NGFT recommends modules from your last training event, and you choose which to take.</p>
+<div class="mn"><p><b>Every module is a researched deep dive:</b> the science, the regulations, the safety record, then simple techniques for day-to-day flying. NGFT recommends modules from your last training event, and you choose which to take.</p>
 <h2>Flight modules <span>· flown with an NGFT instructor in your airplane</span></h2><div class="r">${cards(MENTOR_PAGE_MODULES.flight)}</div>
 <h2>Self-study modules <span>· on your own schedule, then reviewed with an instructor</span></h2><div class="r">${cards(MENTOR_PAGE_MODULES.self)}</div></div>
 <div class="bt"><div class="t"><h4>One flight and one self-study module each quarter</h4>Short, regular training keeps skills fresh between recurrent checks. Contact NGFT for scheduling and pricing.</div><div class="k"><b>Arne Haeussler, President</b><br>(480) 269-2292<br>arne@citationacademy.com<br>citationacademy.com</div></div>
@@ -3229,12 +3231,12 @@ table { border-collapse:collapse; width:100%; font-size:9.4pt; }
 .fs { font-size:9pt; } .fs a { color:#15325C; font-weight:600; }
 .p2 { break-before: page; page-break-before: always; height: 9.9in; display:flex; flex-direction:column; margin-top:24px; }
 @media print { .p2 { margin-top:0; } }
-.p2 .hero { background:#15325C; height:2.4in; border-bottom:5px solid #E8713A; position:relative; color:#fff; padding:.32in .4in; overflow:hidden; border-radius:6px 6px 0 0; }
+.p2 .hero { background:#15325C; height:2.3in; border-bottom:5px solid #E8713A; position:relative; color:#fff; padding:.24in .4in; overflow:hidden; border-radius:6px 6px 0 0; }
 .p2 .hero .l { height:.55in; } .p2 .hero .a { position:absolute; right:.15in; bottom:.1in; width:3.5in; -webkit-mask-image:linear-gradient(90deg,transparent,#000 28%); mask-image:linear-gradient(90deg,transparent,#000 28%); }
-.p2 h1 { font-size:25pt; line-height:1.1; margin:.18in 0 0; } .p2 .hero p { font-size:11.5pt; width:3.4in; margin-top:.08in; }
-.p2 .mn { padding:.16in 0 0; flex:1; font-size:10pt; } .p2 h2 { font-size:12pt; text-transform:none; letter-spacing:0; margin:.16in 0 .1in; } .p2 h2 span { font-weight:normal; font-size:10pt; color:#4a4a4a; }
-.p2 .r { display:grid; grid-template-columns:1fr 1fr; gap:.1in .14in; } .p2 .c { border:1px solid #d5d9e0; border-top:3px solid #E8713A; padding:7px 10px; break-inside:avoid; }
-.p2 h3 { color:#15325C; font-size:11pt; margin:0 0 2px; } .p2 .c p { font-size:9.6pt; margin:0; } .p2 .gn { font-weight:bold; margin-top:3px !important; }
+.p2 h1 { font-size:24pt; line-height:1.1; margin:.12in 0 0; } .p2 .hero p { font-size:11pt; width:3.4in; margin-top:.08in; }
+.p2 .mn { padding:.12in 0 0; flex:1; font-size:10pt; } .p2 h2 { font-size:12pt; text-transform:none; letter-spacing:0; margin:.12in 0 .08in; } .p2 h2 span { font-weight:normal; font-size:10pt; color:#4a4a4a; }
+.p2 .r { display:grid; grid-template-columns:1fr 1fr; gap:.08in .14in; } .p2 .c { border:1px solid #d5d9e0; border-top:3px solid #E8713A; padding:5px 10px; break-inside:avoid; }
+.p2 h3 { color:#15325C; font-size:11pt; margin:0 0 2px; } .p2 .c p { font-size:9.3pt; margin:0; } .p2 .gn { font-weight:bold; margin-top:3px !important; }
 .p2 .bt { background:#15325C; color:#fff; padding:.2in .4in; display:flex; justify-content:space-between; align-items:center; border-radius:0 0 6px 6px; font-size:9.6pt; }
 .p2 .bt h4 { font-size:12pt; margin:0 0 4px; } .p2 .bt .t { width:4.3in; } .p2 .bt .k { text-align:right; line-height:1.5; }
 

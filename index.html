@@ -3194,6 +3194,7 @@ table { border-collapse:collapse; width:100%; font-size:9.4pt; }
 .cta h3 { margin:0; color:#E8713A; font-size:11pt; } .cta p { font-size:9pt; } .cta .c { text-align:right; font-size:9pt; white-space:nowrap; }
 .sig { display:flex; justify-content:space-between; margin-top:12px; font-size:8.8pt; } .ph { color:#999; font-style:italic; }
 .note { font-size:7.5pt; color:#808080; margin-top:8px; }
+.fs { font-size:9pt; } .fs a { color:#15325C; font-weight:600; }
 </style></head><body>
 ${withToolbar ? `<div class="toolbar"><b>NGFT Training Summary</b><div><button class="tb" onclick="window.print()">🖨 Print / Save PDF</button><button class="tb sec" onclick="window.close()">✕ Close</button></div></div>` : ''}
 <div class="page">
@@ -3212,6 +3213,7 @@ ${withToolbar ? `<div class="toolbar"><b>NGFT Training Summary</b><div><button c
 ${f.report.notes ? `<p style="margin:9px 0 0">${e(f.report.notes).replace(/\n/g, '<br>')}</p>` : ''}
 <h2>Training conducted</h2>
 <p>${e(S.conducted).replace(/\n/g, '<br>')}</p>
+${(() => { const links = D.fl.map((x, i) => ({ x, i })).filter(c => c.x.grade.flysto); return links.length ? `<p class="fs"><b>Flight track and video (FlySto):</b> ${links.map(c => `<a href="${e(c.x.grade.flysto)}">Flight ${c.i + 1} · ${e(rptLongDate(c.x.header.date))}</a>`).join(' &nbsp;·&nbsp; ')}</p>` : ''; })()}
 <div class="two">
 <div class="box"><h3>What went well</h3><ul>${ul(S.wentWell, 'Add what went well')}</ul></div>
 <div class="box amber"><h3>Where to improve</h3><ul>${ul(S.improve, 'Add the areas to improve')}</ul></div>

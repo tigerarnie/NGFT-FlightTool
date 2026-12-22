@@ -1120,6 +1120,8 @@ const MTR_CARDS = {
 MTR_CARDS['TR-1'].areaB = MTR_CARDS['MTR-1'].areaB.map(i => ({ ...i }));
 // Arne 19 Dec 2026: VNAV stays graded on TR-1.
 MTR_CARDS['TR-1'].areaB.push({ id: 'b10', task: 'VNAV Procedures & Vertical Path Management', acs: 'NGFT', tgt: '3' });
+// Arne 22 Dec 2026: crosswind graded on its own so the client summary can pick it up (module: Takeoff & Landing Precision).
+MTR_CARDS['TR-1'].areaB.push({ id: 'b11', task: 'Crosswind Takeoff and Landing', acs: 'NGFT', tgt: '3' });
 // SIC-1 and PPL-1 (Arne 19 Dec 2026).
 MTR_CARDS['SIC-1'] = {
   id: 'SIC-1', name: 'SIC Qualification (61.55)',
@@ -3087,6 +3089,7 @@ function reportData(f) {
 const OVERALL_WORDS = { '4': 'Exceeds the NGFT standard', '3': 'Meets the NGFT standard', '2': 'Meets the ACS standard', '1': 'Below the ACS standard' };
 // Improvement tips, matched by words in the task name. First match wins.
 const IMPROVE_TIPS = [
+  { k: /crosswind/i, topic: 'Crosswind technique', tip: 'Crab on final, then lower the upwind wing and align the nose with the runway before the flare. Touch down upwind main wheel first and keep increasing aileron into the wind on the rollout.' },
   { k: /checklist|flows/i, topic: 'Checklist discipline', tip: 'Read every checklist aloud and confirm each item, also when busy. Use the NGFT flows, then the checklist, before takeoff and before landing.' },
   { k: /steep turn|unusual|upset|stall/i, topic: 'Maneuvers and upset recovery', tip: 'Set bank and trim first, then cross-check pitch and altitude. In a stall or upset, unload, then use power without hesitation. Practice two to three times per quarter.' },
   { k: /performance|limitation|weight/i, topic: 'Performance planning', tip: 'Work takeoff and landing distances for a hot, high or wet day before each trip, not only the limitations.' },
@@ -3107,7 +3110,7 @@ const NGFT_MODULES = [
   { k: /fms|avionics|automation|vnav|autopilot/i, type: 'Self-study · online', name: 'FMS Deep Dive', desc: 'The FMS pages and menus you use rarely, worked through step by step.' },
   { k: /approach|circling|holding|arrival|departure|instrument|missed/i, type: 'Flight module · 2 hrs', name: 'Instrument Approaches & Circling', desc: 'Approach briefing, setup and flying, including circling and missed approaches.' },
   { k: /engine|failure|emergency|memory|fire/i, type: 'Flight module · 2 hrs', name: 'Engine Failure & Emergencies', desc: 'Engine failures at critical points and emergency procedures in your airplane.' },
-  { k: /landing|takeoff|go-around|rejected/i, type: 'Flight module · 2 hrs', name: 'Takeoff & Landing Precision', desc: 'Speeds, stabilized approaches, crosswind and short-field technique.' },
+  { k: /crosswind|landing|takeoff|go-around|rejected/i, type: 'Flight module · 2 hrs', name: 'Takeoff & Landing Precision', desc: 'Crosswind takeoff and landing technique, speed control, touchdown point and go-around practice against the touchdown point limit.' },
   { k: /workload|situational|adm|risk|decision|system|knowledge|communication/i, type: 'Self-study · online', name: 'Single-Pilot Workload & Decision Making', desc: 'Planning, briefing and decision gates for busy single-pilot phases.' },
 ];
 function firstMatch(list, text) { return list.find(x => x.k.test(text)); }

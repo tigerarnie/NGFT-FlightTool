@@ -2873,16 +2873,13 @@ function renderReportTab(f) {
     <div class="card">
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
         <div>
-          <div style="font-size:13px; font-weight:600;">
-            ${f.report.sendToClient ? "✓ Approved — packet will be emailed & filed automatically" : "Send the mission packet to your client"}
-          </div>
+          <div style="font-size:13px; font-weight:600;">Email the summary to your client</div>
           <div style="font-size:12px; color:var(--gray); margin-top:2px;">
-            ${student && student.email ? `Will email: ${escapeHtml(student.email)}` : "⚠ No client email on file — will file to Drive only."}
+            1. Save the two-page PDF from the print window. 2. Attach it to the email that opens, check it and send it yourself.
+            ${student && student.email ? `<br>To: ${escapeHtml(student.email)}` : "<br>⚠ No client email on file: add it to the pilot first."}
           </div>
         </div>
-        <button class="btn btn-primary" onclick="sendReportToClient()" ${f.report.sendToClient ? "disabled" : ""}>
-          ${f.report.sendToClient ? "Sent ✓" : "📤 Send to Client"}
-        </button>
+        <button class="btn btn-primary" onclick="emailSummaryToClient()">📧 Save PDF &amp; Email</button>
       </div>
     </div>
 
@@ -2900,6 +2897,20 @@ function renderReportTab(f) {
       </button>
     </div>
   `;
+}
+// Arne 22 Dec 2026: the client gets the two-page summary PDF, sent by Arne himself.
+// Replaces the old "Send to Client" flag (an outside job that mailed the old grade sheet).
+function emailSummaryToClient() {
+  const f = getFlightById(currentFlightId);
+  if (!f) return;
+  const student = getStudentById(f.header.studentId);
+  const course = getCourseById(f.header.courseId);
+  printReport();
+  const first = student && student.name ? student.name.split(' ')[0] : '';
+  const subject = `NGFT Training Summary${course ? ' - ' + (course.program || course.course_name) : ''}`;
+  const body = `${first ? first + ',' : 'Hello,'}\n\nattached is the summary of your training with NGFT, with my recommendations and the NGFT mentor modules.\n\nFly safe,\nArne Haeussler\nNextGen Flight Training\n(480) 269-2292`;
+  const to = student && student.email ? student.email : '';
+  setTimeout(() => { window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; }, 400);
 }
 function refreshReportPreview() {
   const el = document.getElementById('reportPreview');

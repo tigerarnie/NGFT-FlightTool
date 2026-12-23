@@ -1444,7 +1444,6 @@ function flightToAirtableFieldsTiered(f) {
     mission_result: (f.grade && f.grade.mission) || '',
     assessment: (f.grade && f.grade.assessment) || '',
     recommendation: (f.grade && f.grade.recommendation) || '',
-    flysto_link: (f.grade && f.grade.flysto) || '',
     training_airports: f.header.trainingAirports || '',
     report_notes: f.report.notes || '',
     report_summary_json: JSON.stringify(f.report.summary || {}),
@@ -1453,6 +1452,8 @@ function flightToAirtableFieldsTiered(f) {
   };
   if (level.slug) content.frat_level = level.label;
   if (f.report.sentDate) content.report_sent_date = f.report.sentDate;
+  // only send a link that exists: the daily FlySto check in Airtable fills empty ones
+  if (f.grade && f.grade.flysto) content.flysto_link = f.grade.flysto;
 
   const links = {};
   if (student && student.airtableId) links.student = [student.airtableId];
@@ -1770,6 +1771,7 @@ async function pullFromAirtable() {
       f.frat.mitigations = fl.frat_mitigations || '';
       f.clear          = parseJSON(fl.clear_json, f.clear);
       f.grade          = parseJSON(fl.grade_json, f.grade);
+      if (fl.flysto_link && f.grade && !f.grade.flysto) f.grade.flysto = fl.flysto_link;
 
       // report
       f.report.notes    = fl.report_notes || '';
@@ -2764,7 +2766,7 @@ function renderGradebookTab(f) {
         </div>
         <div class="field" style="margin:0; flex:1; min-width:220px;">
           <label class="field-label">FlySto debrief link</label>
-          <input type="url" placeholder="https://app.flysto.net/..." value="${escapeHtml(G.flysto)}" onchange="updGradeField('flysto', this.value)">
+          <input type="url" placeholder="https://www.flysto.net/logs/... (filled in daily from FlySto)" value="${escapeHtml(G.flysto)}" onchange="updGradeField('flysto', this.value)">
         </div>
       </div>
     `)}

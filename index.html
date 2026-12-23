@@ -3326,7 +3326,7 @@ function buildClientReportHtml(f, withToolbar) {
   const mods = lines(S.modules).map(l => l.split('|').map(x => x.trim()));
   const ul = (t, empty) => lines(t).map(x => `<li>${e(x)}</li>`).join('') || `<li>${ph(empty)}</li>`;
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>NGFT Training Summary${student ? ' - ' + e(student.name) : ''}</title><style>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><title>NGFT Training Summary${student ? ' - ' + e(student.name) : ''}</title><style>
 @page { size: Letter; margin: 0.5in 0.6in; }
 * { box-sizing: border-box; }
 body { font-family: Helvetica, Arial, sans-serif; color:#2B2B2B; margin:0; font-size:9.6pt; line-height:1.36; }

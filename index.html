@@ -2015,7 +2015,55 @@ function renderStudentProgression(s) {
       </div>
       ${heat}
     `}
+    ${renderPilotHistory(s, sf)}
   `;
+}
+// Pilot file (Arne 23 Dec 2026): every earlier flight with its notes, newest first, for preparing the next session.
+function renderPilotHistory(s, sf) {
+  if (!sf.length && !s.notes) return '';
+  const e = escapeHtml;
+  const row = (label, val) => val && String(val).trim() ? `<div class="ph-r"><b>${label}</b><span>${e(val).replace(/\n/g, '<br>')}</span></div>` : '';
+  const items = sf.slice().reverse().map((f, i) => {
+    const c = getCourseById(f.header.courseId);
+    const G = f.grade || {}, C = f.clear || {}, S = (f.report && f.report.summary) || {};
+    const title = [gbShortDate(f.header.date), c ? (c.program || c.course_name) : '', G.missionCard || '', [f.header.aircraft, f.header.tail].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+    const body = [
+      row('Overall', G.overall ? `${G.overall} · ${OVERALL_WORDS[G.overall] || ''}` : ''),
+      row('Route', [f.header.departure, f.header.destination].filter(Boolean).join(' – ') + (f.header.trainingAirports ? ' · ' + f.header.trainingAirports : '')),
+      row('Objectives', f.training && f.training.objectives),
+      row('+1 for next time', C.plusOne),
+      row('Training need', C.trainingNeed),
+      row('Critical moments', C.critical),
+      row('Loss of margins', C.lossOfMargins),
+      row('Errors', C.errors),
+      row('What worked', C.actionsWorked),
+      row('Assessment', G.assessment),
+      row('Recommendation', G.recommendation),
+      row('Told the client: went well', S.wentWell),
+      row('Told the client: improve', S.improve),
+      row('Personal note to client', f.report && f.report.notes),
+    ].join('');
+    const links = [
+      G.flysto ? `<a href="${e(G.flysto)}" target="_blank" rel="noopener">FlySto track</a>` : '',
+      f.report && f.report.sent ? `Summary sent ${e(f.report.sentDate || '')}` : '',
+    ].filter(Boolean).join(' · ');
+    return `<details class="ph-f" ${i === 0 ? 'open' : ''}><summary>${e(title || 'Flight')}</summary>
+      ${body || '<div class="ph-r"><span style="color:var(--gray)">No notes on this flight.</span></div>'}
+      <div class="ph-a">${links ? `<span>${links}</span>` : '<span></span>'}<button class="btn btn-ghost btn-sm" onclick="openFlight('${f.id}')">Open flight →</button></div>
+    </details>`;
+  }).join('');
+  return `
+    <style>
+      .ph-f { background:var(--bg-panel); border-radius:8px; padding:10px 14px; margin-bottom:8px; }
+      .ph-f summary { cursor:pointer; font-weight:600; color:var(--navy); font-size:14px; }
+      .ph-r { display:grid; grid-template-columns:170px 1fr; gap:10px; font-size:13px; padding:4px 0; border-bottom:1px solid rgba(0,0,0,.05); }
+      .ph-r b { color:var(--gray); font-weight:600; font-size:12px; }
+      .ph-a { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:12px; color:var(--gray); }
+      @media (max-width:600px) { .ph-r { grid-template-columns:1fr; gap:2px; } }
+    </style>
+    <div class="list-title" style="font-size:17px; margin:18px 0 8px;">Training history and notes</div>
+    ${s.notes ? `<div class="carryover" style="margin-bottom:10px;"><div class="carryover-label">Pilot notes</div><div style="font-size:13px;">${e(s.notes).replace(/\n/g, '<br>')}</div></div>` : ''}
+    ${items}`;
 }
 
 function renderList() {
@@ -2172,6 +2220,7 @@ function renderFlightHeaderBar(f) {
             ${students.map(s => `<option value="${s.id}" ${f.header.studentId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
             <option value="__new__">＋ Add new student...</option>
           </select>
+          ${f.header.studentId ? `<a href="#" style="font-size:12px;" onclick="event.preventDefault(); openStudentGradebook('${f.header.studentId}')">📋 Pilot file and earlier notes</a>` : ''}
         </div>
         <div class="field">
           <label class="field-label">Course</label>
